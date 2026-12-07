@@ -11,7 +11,6 @@ import {
   Users,
   BarChart3,
   QrCode,
-  Palette,
   Settings,
 } from "lucide-react";
 
@@ -23,7 +22,6 @@ const NAV_ITEMS = [
   { href: "/dashboard/tables", label: "Tables", icon: Table2, ownerOnly: false },
   { href: "/dashboard/menu", label: "Menu", icon: UtensilsCrossed, ownerOnly: false },
   { href: "/dashboard/offers", label: "Offers", icon: Tag, ownerOnly: false },
-  { href: "/dashboard/branding", label: "Branding", icon: Palette, ownerOnly: false },
   { href: "/dashboard/staff", label: "Staff", icon: Users, ownerOnly: false },
   { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3, ownerOnly: true },
   { href: "/dashboard/qr", label: "QR Codes", icon: QrCode, ownerOnly: false },

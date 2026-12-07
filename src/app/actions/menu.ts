@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 
 import { requireCurrentRestaurant } from "@/lib/restaurant";
 import { createClient } from "@/lib/supabase/server";
@@ -27,6 +27,7 @@ export async function addMenuCategory(
 
   if (error) return { error: error.message };
 
+  revalidateTag("menu", "max");
   revalidatePath("/dashboard/menu");
   return { error: null };
 }
@@ -59,6 +60,7 @@ export async function addMenuItem(
 
   if (error) return { error: error.message };
 
+  revalidateTag("menu", "max");
   revalidatePath("/dashboard/menu");
   return { error: null, savedAt: Date.now() };
 }
@@ -67,5 +69,6 @@ export async function toggleMenuItemAvailability(itemId: string, isAvailable: bo
   await requireCurrentRestaurant();
   const supabase = await createClient();
   await supabase.from("menu_items").update({ is_available: isAvailable }).eq("id", itemId);
+  revalidateTag("menu", "max");
   revalidatePath("/dashboard/menu");
 }

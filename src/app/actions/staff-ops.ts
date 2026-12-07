@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAnyStaffSession, requireStaffSession } from "@/lib/staff-session";
@@ -487,6 +487,7 @@ export async function toggleMenuItemByManager(itemId: string, isAvailable: boole
     .update({ is_available: isAvailable })
     .eq("id", itemId)
     .eq("restaurant_id", session.restaurantId);
+  revalidateTag("menu", "max");
   revalidatePath("/staff/manager");
   revalidatePath("/dashboard/menu");
 }
