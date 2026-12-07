@@ -34,7 +34,7 @@ export async function requireCurrentRestaurant(): Promise<CurrentRestaurant> {
     .maybeSingle();
 
   if (!membership || !membership.restaurants) {
-    redirect("/onboarding");
+    redirect("/login");
   }
 
   const restaurant = membership.restaurants as unknown as {

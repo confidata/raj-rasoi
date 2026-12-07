@@ -33,11 +33,8 @@ export default async function Home() {
           </div>
 
           <nav className="flex items-center gap-2">
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/staff">Staff Login</Link>
-            </Button>
             <Button asChild variant="outline" size="sm">
-              <Link href="/login">Manager</Link>
+              <Link href="/staff">Staff Login</Link>
             </Button>
           </nav>
         </div>

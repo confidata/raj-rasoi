@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Staff sign in — Raj Rasoi" };
 
 export default async function StaffLoginPage(props: PageProps<"/staff">) {
   const searchParams = await props.searchParams;
-  const restaurantSlug = typeof searchParams.r === "string" ? searchParams.r : undefined;
+  const restaurantSlug = typeof searchParams.r === "string" ? searchParams.r : "raj-rasoi";
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-6">

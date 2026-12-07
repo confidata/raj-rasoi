@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState } from "react";
 
 import { signInOwner } from "@/app/actions/auth";
@@ -32,12 +31,6 @@ export function LoginForm() {
           <Button type="submit" disabled={isPending}>
             {isPending ? "Signing in…" : "Sign in"}
           </Button>
-          <p className="text-center text-sm text-muted-foreground">
-            New here?{" "}
-            <Link href="/signup" className="text-foreground underline underline-offset-4">
-              Create an account
-            </Link>
-          </p>
         </form>
       </CardContent>
     </Card>
