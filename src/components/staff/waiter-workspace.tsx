@@ -3,6 +3,11 @@
 import { useMemo, useState } from "react";
 import { KeyRound, Search, ShoppingBag } from "lucide-react";
 
+import {
+  matchesKeyLocation,
+  PinLocationBar,
+  useSavedKeyFilter,
+} from "@/components/pin-location-bar";
 import { EditCustomerButton } from "@/components/staff/edit-customer-dialog";
 import { ResetPinButton } from "@/components/staff/reset-pin-button";
 import { StaffQuickOrder, type StaffMenuItem } from "@/components/staff/staff-quick-order";
@@ -34,18 +39,21 @@ export function WaiterWorkspace({
   const [tab, setTab] = useState<"pins" | "pos">("pins");
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<"active" | "name" | "pin">("active");
+  const [pinFilter, setPinFilter] = useSavedKeyFilter();
 
   const filteredTables = useMemo(() => {
+    if (!pinFilter) return [];
     const q = search.trim().toLowerCase();
-    const list = q
-      ? tables.filter(
-          (t) =>
-            t.label.toLowerCase().includes(q) ||
-            (t.table_pin ?? "").includes(q) ||
-            (t.activeSession?.customerName ?? "").toLowerCase().includes(q) ||
-            (t.activeSession?.customerPhone ?? "").includes(q),
-        )
-      : [...tables];
+    const list = tables.filter((t) => {
+      if (!matchesKeyLocation(t.label, pinFilter)) return false;
+      if (!q) return true;
+      return (
+        t.label.toLowerCase().includes(q) ||
+        (t.table_pin ?? "").includes(q) ||
+        (t.activeSession?.customerName ?? "").toLowerCase().includes(q) ||
+        (t.activeSession?.customerPhone ?? "").includes(q)
+      );
+    });
 
     if (sortBy === "name") {
       list.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
@@ -53,7 +61,7 @@ export function WaiterWorkspace({
       list.sort((a, b) => (a.table_pin ?? "").localeCompare(b.table_pin ?? ""));
     }
     return list;
-  }, [tables, search, sortBy]);
+  }, [tables, search, sortBy, pinFilter]);
 
   return (
     <section className="flex flex-col gap-4">
@@ -80,29 +88,40 @@ export function WaiterWorkspace({
 
       {tab === "pins" ? (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative min-w-52 flex-1 sm:max-w-sm">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search table, room, or 4-digit PIN…"
-                className="pl-9"
-              />
-            </div>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-              aria-label="Sort tables"
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-            >
-              <option value="active">Sort: Active First</option>
-              <option value="name">Sort: Name A–Z</option>
-              <option value="pin">Sort: PIN</option>
-            </select>
-          </div>
+          <PinLocationBar value={pinFilter} onChange={setPinFilter} />
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {!pinFilter ? (
+            <Card>
+              <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                Select <strong>Restaurant Keys Only</strong>, <strong>Hotel Keys Only</strong>, or{" "}
+                <strong>Both</strong> above to view PINs. Your choice will be saved.
+              </CardContent>
+            </Card>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="relative min-w-52 flex-1 sm:max-w-sm">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search table, room, or 4-digit PIN…"
+                    className="pl-9"
+                  />
+                </div>
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                  aria-label="Sort tables"
+                  className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value="active">Sort: Active First</option>
+                  <option value="name">Sort: Name A–Z</option>
+                  <option value="pin">Sort: PIN</option>
+                </select>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {filteredTables.map((table) => {
               const isEmpty = table.status === "available";
               const isBill = table.status === "bill_requested";
@@ -167,11 +186,13 @@ export function WaiterWorkspace({
                 No matching tables, rooms, or PINs.
               </p>
             )}
-          </div>
+              </div>
+            </>
+          )}
         </div>
       ) : (
         <StaffQuickOrder
-          tables={tables.map((t) => ({ id: t.id, label: t.label }))}
+          tables={tables.map((t) => ({ id: t.id, label: t.label, activeSession: t.activeSession }))}
           items={posItems}
         />
       )}

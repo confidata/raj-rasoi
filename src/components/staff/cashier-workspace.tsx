@@ -1,8 +1,13 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import { Bell, CheckCircle2, KeyRound, Receipt, Search, Users } from "lucide-react";
 
+import {
+  matchesKeyLocation,
+  PinLocationBar,
+  useSavedKeyFilter,
+} from "@/components/pin-location-bar";
 import { BillCard } from "@/components/staff/bill-card";
 import { EditCustomerButton } from "@/components/staff/edit-customer-dialog";
 import { GenerateBillButton } from "@/components/staff/generate-bill-button";
@@ -41,33 +46,6 @@ function matchesLocation(label: string, locationFilter: "both" | "tables" | "roo
   return true;
 }
 
-const PIN_FILTER_STORAGE_KEY = "thaliq_cashier_pin_filter";
-const PIN_FILTER_EVENT = "thaliq-pin-filter-change";
-type PinLocationFilter = "tables" | "rooms" | "both" | "";
-
-function subscribePinFilter(callback: () => void) {
-  window.addEventListener("storage", callback);
-  window.addEventListener(PIN_FILTER_EVENT, callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener(PIN_FILTER_EVENT, callback);
-  };
-}
-
-function getPinFilterSnapshot(): PinLocationFilter {
-  try {
-    const saved = window.localStorage.getItem(PIN_FILTER_STORAGE_KEY);
-    if (saved === "tables" || saved === "rooms" || saved === "both") return saved;
-  } catch {
-    // Ignore storage access errors in private browsing.
-  }
-  return "";
-}
-
-function getPinFilterServerSnapshot(): PinLocationFilter {
-  return "";
-}
-
 export function CashierWorkspace({
   openCards,
   paidCards,
@@ -84,21 +62,8 @@ export function CashierWorkspace({
   const [tab, setTab] = useState<"open" | "unbilled" | "paid" | "requests" | "pins">("open");
   const [search, setSearch] = useState("");
   const [locationFilter, setLocationFilter] = useState<"both" | "tables" | "rooms">("both");
-  const pinFilter = useSyncExternalStore(
-    subscribePinFilter,
-    getPinFilterSnapshot,
-    getPinFilterServerSnapshot,
-  );
+  const [pinFilter, handleSelectPinFilter] = useSavedKeyFilter();
   const [sortBy, setSortBy] = useState<"latest" | "amount_desc" | "amount_asc" | "name">("latest");
-
-  function handleSelectPinFilter(choice: "tables" | "rooms" | "both") {
-    try {
-      window.localStorage.setItem(PIN_FILTER_STORAGE_KEY, choice);
-      window.dispatchEvent(new Event(PIN_FILTER_EVENT));
-    } catch {
-      // Ignore storage access errors.
-    }
-  }
 
   const q = search.trim().toLowerCase();
 
@@ -170,7 +135,7 @@ export function CashierWorkspace({
   const filteredPins = useMemo(() => {
     if (!pinFilter) return [];
     const list = tables.filter((t) => {
-      if (!matchesLocation(t.label, pinFilter)) return false;
+      if (!matchesKeyLocation(t.label, pinFilter)) return false;
       if (!q) return true;
       return (
         t.label.toLowerCase().includes(q) ||
@@ -354,40 +319,12 @@ export function CashierWorkspace({
 
       {tab === "pins" ? (
         <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3">
-            <span className="text-xs font-medium text-muted-foreground">
-              PIN View (saved automatically):
-            </span>
-            <Button
-              type="button"
-              size="sm"
-              variant={pinFilter === "tables" ? "default" : "outline"}
-              onClick={() => handleSelectPinFilter("tables")}
-            >
-              Only Tables
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={pinFilter === "rooms" ? "default" : "outline"}
-              onClick={() => handleSelectPinFilter("rooms")}
-            >
-              Only Hotel Rooms
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={pinFilter === "both" ? "default" : "outline"}
-              onClick={() => handleSelectPinFilter("both")}
-            >
-              Both (Tables & Rooms)
-            </Button>
-          </div>
+          <PinLocationBar value={pinFilter} onChange={handleSelectPinFilter} />
 
           {!pinFilter ? (
             <Card>
               <CardContent className="py-8 text-center text-sm text-muted-foreground">
-                Select <strong>Only Tables</strong>, <strong>Only Hotel Rooms</strong>, or{" "}
+                Select <strong>Restaurant Keys Only</strong>, <strong>Hotel Keys Only</strong>, or{" "}
                 <strong>Both</strong> above to view PINs. Your choice will be saved.
               </CardContent>
             </Card>

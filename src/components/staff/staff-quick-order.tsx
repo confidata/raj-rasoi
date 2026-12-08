@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Minus, Plus, Search, ShoppingBag } from "lucide-react";
 
 import { placeStaffOrder } from "@/app/actions/staff-ops";
@@ -20,6 +21,10 @@ export type StaffMenuItem = {
 export type StaffTableOption = {
   id: string;
   label: string;
+  activeSession?: {
+    customerName: string | null;
+    customerPhone: string | null;
+  } | null;
 };
 
 type CartEntry = {
@@ -38,13 +43,30 @@ export function StaffQuickOrder({
   tables: StaffTableOption[];
   items: StaffMenuItem[];
 }) {
-  const [tableId, setTableId] = useState(tables[0]?.id ?? "");
-  const [customerName, setCustomerName] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
+  const router = useRouter();
+  const initialTable = tables[0];
+  const [tableId, setTableId] = useState(initialTable?.id ?? "");
+  const [customerName, setCustomerName] = useState(initialTable?.activeSession?.customerName ?? "");
+  const [customerPhone, setCustomerPhone] = useState(initialTable?.activeSession?.customerPhone ?? "");
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<CartEntry[]>([]);
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  const selectedTable = tables.find((t) => t.id === tableId);
+
+  function handleTableChange(nextTableId: string) {
+    setTableId(nextTableId);
+    setMessage(null);
+    const nextTable = tables.find((t) => t.id === nextTableId);
+    if (nextTable?.activeSession) {
+      setCustomerName(nextTable.activeSession.customerName ?? "");
+      setCustomerPhone(nextTable.activeSession.customerPhone ?? "");
+    } else {
+      setCustomerName("");
+      setCustomerPhone("");
+    }
+  }
 
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -101,9 +123,8 @@ export function StaffQuickOrder({
         return;
       }
       setCart([]);
-      setCustomerName("");
-      setCustomerPhone("");
       setMessage({ type: "ok", text: `Order #${res.orderNumber} sent to Kitchen!` });
+      router.refresh();
     });
   }
 
@@ -122,15 +143,21 @@ export function StaffQuickOrder({
             <select
               id="staffTableSelect"
               value={tableId}
-              onChange={(e) => setTableId(e.target.value)}
+              onChange={(e) => handleTableChange(e.target.value)}
               className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
             >
               {tables.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.label}
+                  {t.activeSession?.customerName ? ` (${t.activeSession.customerName})` : ""}
                 </option>
               ))}
             </select>
+            {selectedTable?.activeSession?.customerName ? (
+              <p className="text-[11px] font-medium text-green-700 dark:text-green-400">
+                Active guest loaded — no need to re-enter.
+              </p>
+            ) : null}
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="staffCustName">Customer Name *</Label>

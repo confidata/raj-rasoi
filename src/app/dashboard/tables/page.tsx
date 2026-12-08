@@ -1,19 +1,9 @@
 import { AutoRefresh } from "@/components/auto-refresh";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AddTableForm } from "@/components/dashboard/add-table-form";
+import { TablesPinGrid } from "@/components/dashboard/tables-pin-grid";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireCurrentRestaurant } from "@/lib/restaurant";
 import { createClient } from "@/lib/supabase/server";
-
-const STATUS_VARIANT: Record<string, "default" | "brand" | "secondary" | "destructive" | "outline"> = {
-  available: "secondary",
-  occupied: "default",
-  order_pending: "brand",
-  preparing: "default",
-  ready: "default",
-  bill_requested: "destructive",
-  cleaning: "outline",
-};
 
 export default async function TablesPage() {
   const restaurant = await requireCurrentRestaurant();
@@ -59,27 +49,16 @@ export default async function TablesPage() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {sortedTables.map((table) => (
-          <Card key={table.id}>
-            <CardContent className="flex items-center justify-between pt-6">
-              <div>
-                <p className="font-medium">{table.label}</p>
-                <p className="text-xs text-muted-foreground">
-                  {(table.branches as unknown as { name: string }).name}
-                  {table.pin_required && table.table_pin ? ` · PIN: ${table.table_pin}` : " · No PIN"}
-                </p>
-              </div>
-              <Badge variant={STATUS_VARIANT[table.status] ?? "secondary"}>
-                {table.status.replace("_", " ")}
-              </Badge>
-            </CardContent>
-          </Card>
-        ))}
-        {(!tables || tables.length === 0) && (
-          <p className="text-sm text-muted-foreground">No tables yet.</p>
-        )}
-      </div>
+      <TablesPinGrid
+        tables={sortedTables.map((table) => ({
+          id: table.id,
+          label: table.label,
+          status: table.status,
+          table_pin: table.table_pin,
+          pin_required: table.pin_required,
+          branchName: (table.branches as unknown as { name: string }).name,
+        }))}
+      />
     </div>
   );
 }
