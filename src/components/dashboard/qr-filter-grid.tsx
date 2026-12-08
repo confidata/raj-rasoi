@@ -3,9 +3,10 @@
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 
+import { QrCodeImage } from "@/components/qr-code-image";
 import { Input } from "@/components/ui/input";
 
-type QrItem = { id: string; label: string; url: string; dataUrl: string };
+type QrItem = { id: string; label: string; url: string };
 
 export function QrFilterGrid({ items }: { items: QrItem[] }) {
   const [search, setSearch] = useState("");
@@ -53,8 +54,7 @@ export function QrFilterGrid({ items }: { items: QrItem[] }) {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {filtered.map((table) => (
           <div key={table.id} className="flex items-center gap-3 rounded-md border p-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={table.dataUrl} alt={`QR for ${table.label}`} className="size-16 rounded" />
+            <QrCodeImage value={table.url} alt={`QR for ${table.label}`} size={160} className="size-16 rounded" />
             <div>
               <p className="text-sm font-medium">{table.label}</p>
               <p className="text-xs break-all text-muted-foreground">{table.url}</p>

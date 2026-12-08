@@ -1,6 +1,5 @@
-import QRCode from "qrcode";
-
 import { QrFilterGrid } from "@/components/dashboard/qr-filter-grid";
+import { QrCodeImage } from "@/components/qr-code-image";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireCurrentRestaurant } from "@/lib/restaurant";
 import { createClient } from "@/lib/supabase/server";
@@ -35,30 +34,25 @@ export default async function QrPage() {
     .select("id, slug, name, restaurant_tables(id, label)")
     .eq("restaurant_id", restaurant.restaurantId);
 
-  const branchCards = await Promise.all(
-    (branches ?? []).map(async (branch) => {
-      const generalUrl = `${siteUrl()}/`;
-      const generalQr = await QRCode.toDataURL(generalUrl, { margin: 1, width: 160 });
+  const branchCards = (branches ?? []).map((branch) => {
+    const generalUrl = `${siteUrl()}/`;
 
-      const sortedTables = [...branch.restaurant_tables].sort((a, b) => {
-        const ka = sortOrderKey(a.label);
-        const kb = sortOrderKey(b.label);
-        if (ka[0] !== kb[0]) return ka[0] - kb[0];
-        if (ka[1] !== kb[1]) return ka[1] - kb[1];
-        return ka[2].localeCompare(kb[2]);
-      });
+    const sortedTables = [...branch.restaurant_tables].sort((a, b) => {
+      const ka = sortOrderKey(a.label);
+      const kb = sortOrderKey(b.label);
+      if (ka[0] !== kb[0]) return ka[0] - kb[0];
+      if (ka[1] !== kb[1]) return ka[1] - kb[1];
+      return ka[2].localeCompare(kb[2]);
+    });
 
-      const tableQrs = await Promise.all(
-        sortedTables.map(async (table) => {
-          const url = `${siteUrl()}/${shortTableSlug(table.label)}`;
-          const dataUrl = await QRCode.toDataURL(url, { margin: 1, width: 160 });
-          return { id: table.id, label: table.label, url, dataUrl };
-        }),
-      );
+    const tableQrs = sortedTables.map((table) => ({
+      id: table.id,
+      label: table.label,
+      url: `${siteUrl()}/${shortTableSlug(table.label)}`,
+    }));
 
-      return { ...branch, generalUrl, generalQr, tableQrs };
-    }),
-  );
+    return { ...branch, generalUrl, tableQrs };
+  });
 
   return (
     <div className="flex flex-col gap-6">
@@ -77,8 +71,7 @@ export default async function QrPage() {
           </CardHeader>
           <CardContent>
             <div className="mb-6 flex items-center gap-4 border-b pb-6">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={branch.generalQr} alt="General menu QR" className="size-24 rounded" />
+              <QrCodeImage value={branch.generalUrl} alt="General menu QR" size={160} className="size-24 rounded" />
               <div>
                 <p className="font-medium">Main Menu QR (Explore Menu)</p>
                 <p className="text-xs break-all text-muted-foreground">{branch.generalUrl}</p>

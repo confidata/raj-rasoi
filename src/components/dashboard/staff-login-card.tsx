@@ -3,15 +3,14 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 
+import { QrCodeImage } from "@/components/qr-code-image";
 import { Button } from "@/components/ui/button";
 
 export function StaffLoginCard({
   loginUrl,
-  qrDataUrl,
   restaurantCode,
 }: {
   loginUrl: string;
-  qrDataUrl: string;
   restaurantCode: string;
 }) {
   const [copied, setCopied] = useState<"link" | "code" | null>(null);
@@ -25,8 +24,12 @@ export function StaffLoginCard({
 
   return (
     <div className="flex flex-wrap items-start gap-6">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={qrDataUrl} alt="Staff sign-in QR code" className="size-32 rounded-md border" />
+      <QrCodeImage
+        value={loginUrl}
+        alt="Staff sign-in QR code"
+        size={220}
+        className="size-32 rounded-md border"
+      />
 
       <div className="flex min-w-64 flex-1 flex-col gap-3">
         <p className="text-sm text-muted-foreground">

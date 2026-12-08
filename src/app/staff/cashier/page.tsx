@@ -1,5 +1,3 @@
-import QRCode from "qrcode";
-
 import { AutoRefresh } from "@/components/auto-refresh";
 import { DateRangeBar } from "@/components/date-range-bar";
 import {
@@ -212,15 +210,14 @@ export default async function CashierPage({
     const customerPhone = ts?.customers?.phone ?? null;
     const stamps = customerId ? (stampsByCustomer.get(customerId) ?? 0) : 0;
 
-    let upiQrDataUrl: string | null = null;
+    let upiUri: string | null = null;
     if (bill.status !== "paid" && restaurant?.upi_id) {
-      const uri = buildUpiUri({
+      upiUri = buildUpiUri({
         upiId: restaurant.upi_id,
         payeeName: restaurant.upi_display_name || restaurant.name,
         amount: bill.total_amount,
         note: tableLabel,
       });
-      upiQrDataUrl = await QRCode.toDataURL(uri, { margin: 1, width: 320 });
     }
 
     let whatsappUrl: string | null = null;
@@ -253,7 +250,7 @@ export default async function CashierPage({
       stampsRequired,
       rewardText,
       whatsappUrl,
-      upiQrDataUrl,
+      upiUri,
     };
   }
 

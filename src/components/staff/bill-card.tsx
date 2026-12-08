@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { AlertTriangle, Award, MessageCircle, Pencil, Printer, QrCode, Wallet } from "lucide-react";
 
 import { editBillAmount, markBillPaid, redeemCustomerStamps } from "@/app/actions/staff-ops";
+import { QrCodeImage } from "@/components/qr-code-image";
 import { EditCustomerButton } from "@/components/staff/edit-customer-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,8 +38,8 @@ type Bill = {
   stampsRequired: number;
   rewardText: string;
   whatsappUrl: string | null;
-  /** Pre-rendered UPI QR, null when the restaurant hasn't set a UPI ID. */
-  upiQrDataUrl: string | null;
+  /** UPI payment deep-link URI, null when the restaurant hasn't set a UPI ID. */
+  upiUri: string | null;
 };
 
 const METHODS = [
@@ -191,7 +192,7 @@ export function BillCard({ bill }: { bill: Bill }) {
               </div>
 
               {method === "upi" ? (
-                bill.upiQrDataUrl ? (
+                bill.upiUri ? (
                   <Button type="button" variant="outline" onClick={() => setShowQr(true)}>
                     <QrCode className="size-4" />
                     Show QR to customer
@@ -237,10 +238,14 @@ export function BillCard({ bill }: { bill: Bill }) {
           <DialogHeader>
             <DialogTitle>{bill.tableLabel} · ₹{bill.total_amount}</DialogTitle>
           </DialogHeader>
-          {bill.upiQrDataUrl ? (
+          {bill.upiUri ? (
             <div className="flex flex-col items-center gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={bill.upiQrDataUrl} alt="UPI payment QR" className="w-full rounded-md border" />
+              <QrCodeImage
+                value={bill.upiUri}
+                alt="UPI payment QR"
+                size={260}
+                className="aspect-square w-full rounded-md border"
+              />
               <p className="text-center text-xs text-muted-foreground">
                 Customer scans with any UPI app. Confirm the payment landed, then tap Mark paid & Reset PIN.
               </p>

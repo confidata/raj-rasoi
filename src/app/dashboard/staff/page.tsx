@@ -1,5 +1,3 @@
-import QRCode from "qrcode";
-
 import { AddStaffForm } from "@/components/dashboard/add-staff-form";
 import { StaffLoginCard } from "@/components/dashboard/staff-login-card";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +11,6 @@ export default async function StaffPage() {
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const loginUrl = `${siteUrl}/staff?r=${restaurant.restaurantSlug}`;
-  const loginQr = await QRCode.toDataURL(loginUrl, { margin: 1, width: 220 });
 
   const [{ data: branches }, { data: staff }] = await Promise.all([
     supabase.from("branches").select("id, name").eq("restaurant_id", restaurant.restaurantId),
@@ -39,7 +36,6 @@ export default async function StaffPage() {
         <CardContent>
           <StaffLoginCard
             loginUrl={loginUrl}
-            qrDataUrl={loginQr}
             restaurantCode={restaurant.restaurantSlug}
           />
         </CardContent>
