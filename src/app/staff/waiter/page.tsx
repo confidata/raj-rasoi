@@ -1,15 +1,23 @@
 import { AutoRefresh } from "@/components/auto-refresh";
+import { DateRangeBar } from "@/components/date-range-bar";
 import { ReadyOrderCard } from "@/components/staff/ready-order-card";
 import { StaffAlertBanner } from "@/components/staff/staff-alert-banner";
 import { WaiterRequestCard } from "@/components/staff/waiter-request-card";
 import { WaiterWorkspace, type WorkspaceTable } from "@/components/staff/waiter-workspace";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { resolveDateRange } from "@/lib/date-range";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireStaffSession } from "@/lib/staff-session";
 import { staffLogout } from "@/app/actions/staff-auth";
 
-export default async function WaiterPage() {
+export default async function WaiterPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string; to?: string }>;
+}) {
+  const { from, to } = await searchParams;
+  const range = resolveDateRange({ from, to });
   const session = await requireStaffSession("waiter");
   const admin = createAdminClient();
 
@@ -28,9 +36,6 @@ export default async function WaiterPage() {
     .eq("status", "ready")
     .order("updated_at", { ascending: false });
 
-  const startOfToday = new Date();
-  startOfToday.setUTCHours(0, 0, 0, 0);
-
   let servedQuery = admin
     .from("orders")
     .select(
@@ -38,9 +43,10 @@ export default async function WaiterPage() {
     )
     .eq("restaurant_id", session.restaurantId)
     .eq("status", "served")
-    .gte("updated_at", startOfToday.toISOString())
+    .gte("updated_at", range.fromIso)
+    .lte("updated_at", range.toIso)
     .order("updated_at", { ascending: false })
-    .limit(6);
+    .limit(30);
 
   let tablesQuery = admin
     .from("restaurant_tables")
@@ -184,9 +190,18 @@ export default async function WaiterPage() {
         </div>
       </section>
 
-      {servedOrders && servedOrders.length > 0 ? (
-        <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="font-medium">Recently Served (Claimed)</h2>
+          <DateRangeBar
+            basePath="/staff/waiter"
+            fromDate={range.fromDate}
+            toDate={range.toDate}
+            isToday={range.isToday}
+            label="Served date"
+          />
+        </div>
+        {servedOrders && servedOrders.length > 0 ? (
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {servedOrders.map((order) => {
               const tableLabel =
@@ -213,8 +228,10 @@ export default async function WaiterPage() {
               );
             })}
           </div>
-        </section>
-      ) : null}
+        ) : (
+          <p className="text-sm text-muted-foreground">No served orders in this date range.</p>
+        )}
+      </section>
 
       <WaiterWorkspace tables={sortedTables} posItems={posItems} />
     </div>

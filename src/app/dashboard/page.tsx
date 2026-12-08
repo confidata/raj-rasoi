@@ -1,17 +1,22 @@
 import { AutoRefresh } from "@/components/auto-refresh";
+import { DateRangeBar } from "@/components/date-range-bar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { resolveDateRange } from "@/lib/date-range";
 import { requireCurrentRestaurant } from "@/lib/restaurant";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function DashboardOverviewPage() {
+export default async function DashboardOverviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string; to?: string }>;
+}) {
+  const { from, to } = await searchParams;
+  const range = resolveDateRange({ from, to });
   const restaurant = await requireCurrentRestaurant();
   const supabase = await createClient();
 
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
-
-  const [{ count: pendingOrders }, { count: activeTables }, { data: todayOrders }, { data: recentOrders }] =
+  const [{ count: pendingOrders }, { count: activeTables }, { data: rangeOrders }, { data: recentOrders }] =
     await Promise.all([
       supabase
         .from("orders")
@@ -27,32 +32,44 @@ export default async function DashboardOverviewPage() {
         .from("orders")
         .select("total_amount, status")
         .eq("restaurant_id", restaurant.restaurantId)
-        .gte("created_at", todayStart.toISOString()),
+        .gte("created_at", range.fromIso)
+        .lte("created_at", range.toIso),
       supabase
         .from("orders")
         .select("id, order_number, status, total_amount, order_items(item_name, quantity)")
         .eq("restaurant_id", restaurant.restaurantId)
+        .gte("created_at", range.fromIso)
+        .lte("created_at", range.toIso)
         .order("created_at", { ascending: false })
-        .limit(8),
+        .limit(25),
     ]);
 
-  const todayRevenue = (todayOrders ?? [])
+  const rangeRevenue = (rangeOrders ?? [])
     .filter((o) => o.status !== "cancelled")
     .reduce((sum, o) => sum + o.total_amount, 0);
 
   const stats = [
-    { label: "Today's Orders", value: todayOrders?.length ?? 0 },
+    { label: range.isToday ? "Today's Orders" : "Orders (Selected)", value: rangeOrders?.length ?? 0 },
     { label: "Pending Orders", value: pendingOrders ?? 0 },
     { label: "Active Tables", value: activeTables ?? 0 },
-    { label: "Today's Revenue", value: `₹${todayRevenue}` },
+    { label: range.isToday ? "Today's Revenue" : "Revenue (Selected)", value: `₹${rangeRevenue}` },
   ];
 
   return (
     <div className="flex flex-col gap-6">
       <AutoRefresh intervalMs={8000} />
-      <div>
-        <h1 className="text-2xl font-semibold">Welcome back</h1>
-        <p className="text-muted-foreground">{restaurant.restaurantName} — live overview</p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold">Welcome back</h1>
+          <p className="text-muted-foreground">{restaurant.restaurantName} — live overview</p>
+        </div>
+        <DateRangeBar
+          basePath="/dashboard"
+          fromDate={range.fromDate}
+          toDate={range.toDate}
+          isToday={range.isToday}
+          label="Overview range"
+        />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

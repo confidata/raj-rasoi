@@ -1,25 +1,29 @@
 import Link from "next/link";
 
 import { AutoRefresh } from "@/components/auto-refresh";
+import { DateRangeBar } from "@/components/date-range-bar";
 import { ManagerMenuList } from "@/components/staff/manager-menu-list";
 import { StaffAlertBanner } from "@/components/staff/staff-alert-banner";
 import { WaiterWorkspace, type WorkspaceTable } from "@/components/staff/waiter-workspace";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { resolveDateRange } from "@/lib/date-range";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireStaffSession } from "@/lib/staff-session";
 import { staffLogout } from "@/app/actions/staff-auth";
 
-export default async function ManagerStaffPage() {
+export default async function ManagerStaffPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string; to?: string }>;
+}) {
+  const { from, to } = await searchParams;
+  const range = resolveDateRange({ from, to });
   const session = await requireStaffSession("manager");
   const admin = createAdminClient();
 
-  const startOfToday = new Date();
-  startOfToday.setUTCHours(0, 0, 0, 0);
-  const todayIso = startOfToday.toISOString();
-
-  const [{ data: items }, { data: tables }, { data: orders }, { data: requests }, { data: bills }] =
+  const [{ data: items }, { data: tables }, { data: kitchenOrders }, { data: requests }, { data: bills }] =
     await Promise.all([
       admin
         .from("menu_items")
@@ -37,25 +41,24 @@ export default async function ManagerStaffPage() {
         .from("orders")
         .select("id, order_number, status, total_amount, created_at, table_sessions(restaurant_tables(label))")
         .eq("restaurant_id", session.restaurantId)
-        .gte("created_at", todayIso)
-        .order("created_at", { ascending: false })
-        .limit(30),
+        .in("status", ["pending", "accepted", "preparing", "ready"])
+        .order("created_at", { ascending: true }),
       admin
         .from("waiter_requests")
         .select(
           "id, type, note, resolved_at, restaurant_tables!inner(label, branches!inner(restaurant_id)), staff(name)",
         )
         .eq("restaurant_tables.branches.restaurant_id", session.restaurantId)
-        .gte("created_at", todayIso)
+        .or(`resolved_at.is.null,and(created_at.gte.${range.fromIso},created_at.lte.${range.toIso})`)
         .order("created_at", { ascending: false })
-        .limit(15),
+        .limit(30),
       admin
         .from("bills")
         .select("id, status, total_amount, table_sessions(restaurant_tables(label))")
         .eq("restaurant_id", session.restaurantId)
-        .gte("created_at", todayIso)
+        .or(`status.in.(open,requested),and(created_at.gte.${range.fromIso},created_at.lte.${range.toIso})`)
         .order("created_at", { ascending: false })
-        .limit(15),
+        .limit(30),
     ]);
 
   const flatItems = (items ?? []).map((i) => ({
@@ -105,9 +108,7 @@ export default async function ManagerStaffPage() {
       };
     });
 
-  const kitchenLive = (orders ?? []).filter((o) =>
-    ["pending", "accepted", "preparing", "ready"].includes(o.status),
-  );
+  const kitchenLive = kitchenOrders ?? [];
   const liveCustomersCount = sortedTables.filter((t) => t.status !== "available").length;
   const openRequestsCount = (requests ?? []).filter((r) => !r.resolved_at).length;
 
@@ -137,6 +138,14 @@ export default async function ManagerStaffPage() {
           </form>
         </div>
       </div>
+
+      <DateRangeBar
+        basePath="/staff/manager"
+        fromDate={range.fromDate}
+        toDate={range.toDate}
+        isToday={range.isToday}
+        label="Resolved & Paid history"
+      />
 
       {/* Live Operations Feed: Kitchen, Waiter Requests, Cashier Bills */}
       <div className="grid gap-4 lg:grid-cols-3">

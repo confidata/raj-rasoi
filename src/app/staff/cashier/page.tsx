@@ -1,6 +1,7 @@
 import QRCode from "qrcode";
 
 import { AutoRefresh } from "@/components/auto-refresh";
+import { DateRangeBar } from "@/components/date-range-bar";
 import {
   CashierWorkspace,
   type CashierRequest,
@@ -8,18 +9,21 @@ import {
 } from "@/components/staff/cashier-workspace";
 import { StaffAlertBanner } from "@/components/staff/staff-alert-banner";
 import { Button } from "@/components/ui/button";
+import { resolveDateRange } from "@/lib/date-range";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireStaffSession } from "@/lib/staff-session";
 import { staffLogout } from "@/app/actions/staff-auth";
 import { buildUpiUri } from "@/lib/upi";
 
-export default async function CashierPage() {
+export default async function CashierPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string; to?: string }>;
+}) {
+  const { from, to } = await searchParams;
+  const range = resolveDateRange({ from, to });
   const session = await requireStaffSession("cashier");
   const admin = createAdminClient();
-
-  const startOfToday = new Date();
-  startOfToday.setUTCHours(0, 0, 0, 0);
-  const todayIso = startOfToday.toISOString();
 
   let openQuery = admin
     .from("bills")
@@ -37,9 +41,10 @@ export default async function CashierPage() {
     )
     .eq("status", "paid")
     .eq("restaurant_id", session.restaurantId)
-    .gte("closed_at", todayIso)
+    .gte("closed_at", range.fromIso)
+    .lte("closed_at", range.toIso)
     .order("closed_at", { ascending: false })
-    .limit(30);
+    .limit(100);
 
   let sessionsQuery = admin
     .from("table_sessions")
@@ -56,9 +61,10 @@ export default async function CashierPage() {
       "id, type, note, resolved_at, created_at, restaurant_tables!inner(label, branches!inner(restaurant_id)), staff(name)",
     )
     .eq("restaurant_tables.branches.restaurant_id", session.restaurantId)
-    .gte("created_at", todayIso)
+    .gte("created_at", range.fromIso)
+    .lte("created_at", range.toIso)
     .order("created_at", { ascending: false })
-    .limit(30);
+    .limit(100);
 
   if (session.branchId) {
     openQuery = openQuery.eq("branch_id", session.branchId);
@@ -230,6 +236,14 @@ export default async function CashierPage() {
           </Button>
         </form>
       </div>
+
+      <DateRangeBar
+        basePath="/staff/cashier"
+        fromDate={range.fromDate}
+        toDate={range.toDate}
+        isToday={range.isToday}
+        label="Paid & Requests date"
+      />
 
       <CashierWorkspace
         openCards={openCards}
