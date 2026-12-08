@@ -15,6 +15,10 @@ export default async function ManagerStaffPage() {
   const session = await requireStaffSession("manager");
   const admin = createAdminClient();
 
+  const startOfToday = new Date();
+  startOfToday.setUTCHours(0, 0, 0, 0);
+  const todayIso = startOfToday.toISOString();
+
   const [{ data: items }, { data: tables }, { data: orders }, { data: requests }, { data: bills }] =
     await Promise.all([
       admin
@@ -33,22 +37,25 @@ export default async function ManagerStaffPage() {
         .from("orders")
         .select("id, order_number, status, total_amount, created_at, table_sessions(restaurant_tables(label))")
         .eq("restaurant_id", session.restaurantId)
+        .gte("created_at", todayIso)
         .order("created_at", { ascending: false })
-        .limit(15),
+        .limit(30),
       admin
         .from("waiter_requests")
         .select(
           "id, type, note, resolved_at, restaurant_tables!inner(label, branches!inner(restaurant_id)), staff(name)",
         )
         .eq("restaurant_tables.branches.restaurant_id", session.restaurantId)
+        .gte("created_at", todayIso)
         .order("created_at", { ascending: false })
-        .limit(10),
+        .limit(15),
       admin
         .from("bills")
         .select("id, status, total_amount, table_sessions(restaurant_tables(label))")
         .eq("restaurant_id", session.restaurantId)
+        .gte("created_at", todayIso)
         .order("created_at", { ascending: false })
-        .limit(10),
+        .limit(15),
     ]);
 
   const flatItems = (items ?? []).map((i) => ({

@@ -2,6 +2,7 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizeIndianPhone } from "@/lib/phone";
+import { checkPinLockout, clearPinFailures, recordPinFailure } from "@/lib/pin-rate-limit";
 
 export type PlaceOrderLine = {
   itemId: string;
@@ -122,12 +123,18 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       .maybeSingle();
     if (!table) return { error: "Table not found." };
     if (table.pin_required) {
+      const rlKey = `rajrasoi_rl_table_${table.id}`;
+      const lockMsg = await checkPinLockout(rlKey);
+      if (lockMsg) return { error: lockMsg };
+
       const enteredPin = (input.tablePin ?? "").trim();
       if (!/^\d{4}$/.test(enteredPin) || enteredPin !== table.table_pin) {
+        const errMsg = await recordPinFailure(rlKey);
         return {
-          error: "Invalid 4-digit Table PIN. Please check the PIN on your table or ask your waiter.",
+          error: `${errMsg} Check the 4-digit Table PIN on your table or ask your waiter.`,
         };
       }
+      await clearPinFailures(rlKey);
     }
     tableId = table.id;
   }

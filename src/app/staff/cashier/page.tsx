@@ -17,6 +17,10 @@ export default async function CashierPage() {
   const session = await requireStaffSession("cashier");
   const admin = createAdminClient();
 
+  const startOfToday = new Date();
+  startOfToday.setUTCHours(0, 0, 0, 0);
+  const todayIso = startOfToday.toISOString();
+
   let openQuery = admin
     .from("bills")
     .select(
@@ -33,8 +37,9 @@ export default async function CashierPage() {
     )
     .eq("status", "paid")
     .eq("restaurant_id", session.restaurantId)
+    .gte("closed_at", todayIso)
     .order("closed_at", { ascending: false })
-    .limit(20);
+    .limit(30);
 
   let sessionsQuery = admin
     .from("table_sessions")
@@ -51,8 +56,9 @@ export default async function CashierPage() {
       "id, type, note, resolved_at, created_at, restaurant_tables!inner(label, branches!inner(restaurant_id)), staff(name)",
     )
     .eq("restaurant_tables.branches.restaurant_id", session.restaurantId)
+    .gte("created_at", todayIso)
     .order("created_at", { ascending: false })
-    .limit(20);
+    .limit(30);
 
   if (session.branchId) {
     openQuery = openQuery.eq("branch_id", session.branchId);

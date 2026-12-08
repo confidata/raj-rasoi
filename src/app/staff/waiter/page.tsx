@@ -28,6 +28,9 @@ export default async function WaiterPage() {
     .eq("status", "ready")
     .order("updated_at", { ascending: false });
 
+  const startOfToday = new Date();
+  startOfToday.setUTCHours(0, 0, 0, 0);
+
   let servedQuery = admin
     .from("orders")
     .select(
@@ -35,6 +38,7 @@ export default async function WaiterPage() {
     )
     .eq("restaurant_id", session.restaurantId)
     .eq("status", "served")
+    .gte("updated_at", startOfToday.toISOString())
     .order("updated_at", { ascending: false })
     .limit(6);
 

@@ -11,11 +11,13 @@ import { createClient } from "@/lib/supabase/server";
 export default async function OrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ phone?: string; month?: string; from?: string; to?: string; sort?: string }>;
+  searchParams: Promise<{ phone?: string; month?: string; from?: string; to?: string; sort?: string; all?: string }>;
 }) {
-  const { phone, month, from, to, sort } = await searchParams;
+  const { phone, month, from, to, sort, all } = await searchParams;
   const phoneFilter = (phone ?? "").replace(/\D/g, "");
   const sortOrder = sort === "oldest" ? "oldest" : sort === "amount_desc" ? "amount_desc" : "newest";
+  const today = new Date().toISOString().slice(0, 10);
+  const showAll = all === "1" || Boolean(phoneFilter);
 
   let fromDate = from ?? "";
   let toDate = to ?? "";
@@ -23,6 +25,9 @@ export default async function OrdersPage({
     const [y, m] = month.split("-").map(Number);
     fromDate = new Date(Date.UTC(y, m - 1, 1)).toISOString().slice(0, 10);
     toDate = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  } else if (!fromDate && !toDate && !month && !showAll) {
+    fromDate = today;
+    toDate = today;
   }
 
   const restaurant = await requireCurrentRestaurant();
@@ -83,14 +88,14 @@ export default async function OrdersPage({
           <Input
             name="from"
             type="date"
-            defaultValue={from ?? ""}
+            defaultValue={fromDate}
             aria-label="From date"
             className="h-9 w-36"
           />
           <Input
             name="to"
             type="date"
-            defaultValue={to ?? ""}
+            defaultValue={toDate}
             aria-label="To date"
             className="h-9 w-36"
           />
@@ -107,11 +112,12 @@ export default async function OrdersPage({
           <Button type="submit" size="sm">
             Apply
           </Button>
-          {phoneFilter || month || from || to || sort ? (
-            <Button asChild variant="outline" size="sm">
-              <Link href="/dashboard/orders">Clear</Link>
-            </Button>
-          ) : null}
+          <Button asChild variant="outline" size="sm">
+            <Link href="/dashboard/orders?all=1">All Time</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/dashboard/orders">Today</Link>
+          </Button>
         </form>
       </div>
 

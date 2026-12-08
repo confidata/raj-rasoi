@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import { checkPinLockout, clearPinFailures, recordPinFailure } from "@/lib/pin-rate-limit";
 import { signStaffSession, staffCookieName, STAFF_SESSION_COOKIE } from "@/lib/staff-session";
 import { verifyPin } from "@/lib/staff-pin";
 
@@ -52,6 +53,10 @@ export async function staffLogin(
   if (!ROLE_HOME[role]) return { error: "Choose your role." };
   if (!/^\d{4}$/.test(pin)) return { error: "Enter your 4-digit PIN." };
 
+  const rlKey = `rajrasoi_rl_staff`;
+  const lockMsg = await checkPinLockout(rlKey);
+  if (lockMsg) return { error: lockMsg };
+
   const admin = createAdminClient();
 
   const { data: restaurant } = await admin
@@ -79,8 +84,11 @@ export async function staffLogin(
   const match = candidates.find((candidate) => verifyPin(pin, candidate.pin_hash));
 
   if (!match) {
-    return { error: "That PIN doesn't match. Try again or ask your manager." };
+    const errMsg = await recordPinFailure(rlKey);
+    return { error: errMsg };
   }
+
+  await clearPinFailures(rlKey);
 
   const cookieStore = await cookies();
   cookieStore.set(
