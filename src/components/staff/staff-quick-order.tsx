@@ -78,11 +78,22 @@ export function StaffQuickOrder({
 
   function handleSubmit() {
     setMessage(null);
+    const trimmedName = customerName.trim();
+    const digitsPhone = customerPhone.replace(/\D/g, "");
+    if (!trimmedName) {
+      setMessage({ type: "err", text: "Guest name is required." });
+      return;
+    }
+    if (digitsPhone.length < 10) {
+      setMessage({ type: "err", text: "Valid 10-digit WhatsApp phone number is required." });
+      return;
+    }
+
     startTransition(async () => {
       const res = await placeStaffOrder({
         tableId,
-        customerName: customerName.trim() || undefined,
-        customerPhone: customerPhone.trim() || undefined,
+        customerName: trimmedName,
+        customerPhone: customerPhone.trim(),
         lines: cart.map((c) => ({ itemId: c.itemId, variantId: c.variantId, quantity: c.quantity })),
       });
       if ("error" in res) {
@@ -122,22 +133,24 @@ export function StaffQuickOrder({
             </select>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="staffCustName">Customer Name (optional)</Label>
+            <Label htmlFor="staffCustName">Customer Name *</Label>
             <Input
               id="staffCustName"
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="Guest name"
+              placeholder="Guest full name"
+              required
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="staffCustPhone">WhatsApp Phone (optional)</Label>
+            <Label htmlFor="staffCustPhone">WhatsApp Phone (10 digits) *</Label>
             <Input
               id="staffCustPhone"
               value={customerPhone}
               onChange={(e) => setCustomerPhone(e.target.value)}
               placeholder="10-digit mobile"
               inputMode="tel"
+              required
             />
           </div>
         </div>

@@ -1,11 +1,8 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AnalyticsCharts } from "@/components/dashboard/analytics-charts";
-import { Button } from "@/components/ui/button";
+import { AnalyticsFilterBar } from "@/components/dashboard/analytics-filter-bar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { requireCurrentRestaurant } from "@/lib/restaurant";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,7 +20,7 @@ function monthRange(month: string): { from: string; to: string } | null {
 export default async function AnalyticsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; from?: string; to?: string }>;
+  searchParams: Promise<{ month?: string; from?: string; to?: string; all?: string }>;
 }) {
   const restaurant = await requireCurrentRestaurant();
   if (restaurant.role !== "owner") {
@@ -31,12 +28,27 @@ export default async function AnalyticsPage({
   }
 
   const sp = await searchParams;
-  const currentMonth = new Date().toISOString().slice(0, 7);
-  const selectedMonth = sp.month ?? (sp.from || sp.to ? "" : currentMonth);
+  const today = new Date().toISOString().slice(0, 10);
+  const currentMonth = today.slice(0, 7);
+  const isAllTime = sp.all === "1";
+
+  const selectedMonth = !isAllTime && !sp.from && !sp.to && sp.month ? sp.month : "";
   const mRange = selectedMonth ? monthRange(selectedMonth) : null;
 
-  const fromDate = sp.from || mRange?.from || "";
-  const toDate = sp.to || mRange?.to || "";
+  let fromDate = "";
+  let toDate = "";
+  if (!isAllTime) {
+    if (sp.from || sp.to) {
+      fromDate = sp.from ?? sp.to ?? today;
+      toDate = sp.to ?? sp.from ?? today;
+    } else if (mRange) {
+      fromDate = mRange.from;
+      toDate = mRange.to;
+    } else {
+      fromDate = today;
+      toDate = today;
+    }
+  }
 
   const supabase = await createClient();
 
@@ -120,24 +132,14 @@ export default async function AnalyticsPage({
           </p>
         </div>
 
-        <form method="GET" className="flex flex-wrap items-end gap-2">
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="month" className="text-xs">Month</Label>
-            <Input id="month" name="month" type="month" defaultValue={selectedMonth} className="h-9 w-40" />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="from" className="text-xs">From Date</Label>
-            <Input id="from" name="from" type="date" defaultValue={sp.from ?? ""} className="h-9 w-36" />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="to" className="text-xs">To Date</Label>
-            <Input id="to" name="to" type="date" defaultValue={sp.to ?? ""} className="h-9 w-36" />
-          </div>
-          <Button type="submit" size="sm">Apply</Button>
-          <Button asChild variant="outline" size="sm">
-            <Link href="/dashboard/analytics?month=">All Time</Link>
-          </Button>
-        </form>
+        <AnalyticsFilterBar
+          today={today}
+          currentMonth={currentMonth}
+          selectedMonth={selectedMonth}
+          fromDate={fromDate}
+          toDate={toDate}
+          isAllTime={isAllTime}
+        />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">

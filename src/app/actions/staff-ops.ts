@@ -579,23 +579,25 @@ export async function placeStaffOrder(input: {
   const serviceChargeAmount = round2(subtotal * ((restaurant?.service_charge_percent ?? 0) / 100));
   const totalAmount = round2(subtotal + taxAmount + serviceChargeAmount);
 
-  let customerId: string | null = null;
+  const trimmedName = input.customerName?.trim() ?? "";
   const phone = normalizeIndianPhone(input.customerPhone ?? "");
-  if (phone) {
-    const { data: customer } = await admin
-      .from("customers")
-      .upsert(
-        {
-          restaurant_id: session.restaurantId,
-          phone,
-          name: input.customerName?.trim() || null,
-        },
-        { onConflict: "restaurant_id,phone" },
-      )
-      .select("id")
-      .single();
-    customerId = customer?.id ?? null;
+  if (!trimmedName || !phone) {
+    return { error: "Guest name and valid 10-digit phone number are required." };
   }
+
+  const { data: customer } = await admin
+    .from("customers")
+    .upsert(
+      {
+        restaurant_id: session.restaurantId,
+        phone,
+        name: trimmedName,
+      },
+      { onConflict: "restaurant_id,phone" },
+    )
+    .select("id")
+    .single();
+  const customerId: string | null = customer?.id ?? null;
 
   const { data: openSession } = await admin
     .from("table_sessions")

@@ -8,6 +8,7 @@ import {
   type UnbilledSession,
 } from "@/components/staff/cashier-workspace";
 import { StaffAlertBanner } from "@/components/staff/staff-alert-banner";
+import { type WorkspaceTable } from "@/components/staff/waiter-workspace";
 import { Button } from "@/components/ui/button";
 import { resolveDateRange } from "@/lib/date-range";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -66,19 +67,29 @@ export default async function CashierPage({
     .order("created_at", { ascending: false })
     .limit(100);
 
+  let tablesQuery = admin
+    .from("restaurant_tables")
+    .select(
+      "id, label, status, updated_at, table_pin, pin_required, branches!inner(restaurant_id), table_sessions(id, status, customers(name, phone))",
+    )
+    .eq("branches.restaurant_id", session.restaurantId)
+    .order("updated_at", { ascending: false });
+
   if (session.branchId) {
     openQuery = openQuery.eq("branch_id", session.branchId);
     paidQuery = paidQuery.eq("branch_id", session.branchId);
     sessionsQuery = sessionsQuery.eq("restaurant_tables.branch_id", session.branchId);
     requestsQuery = requestsQuery.eq("branch_id", session.branchId);
+    tablesQuery = tablesQuery.eq("branch_id", session.branchId);
   }
 
-  const [{ data: openBills }, { data: paidBills }, { data: activeSessions }, { data: recentRequests }, { data: restaurant }, { data: lpRows }] =
+  const [{ data: openBills }, { data: paidBills }, { data: activeSessions }, { data: recentRequests }, { data: tables }, { data: restaurant }, { data: lpRows }] =
     await Promise.all([
       openQuery,
       paidQuery,
       sessionsQuery,
       requestsQuery,
+      tablesQuery,
       admin
         .from("restaurants")
         .select(
@@ -91,6 +102,37 @@ export default async function CashierPage({
         .select("customer_id, points")
         .eq("restaurant_id", session.restaurantId),
     ]);
+
+  const sortedTables: WorkspaceTable[] = [...(tables ?? [])]
+    .sort((a, b) => {
+      const aActive = a.status !== "available" ? 0 : 1;
+      const bActive = b.status !== "available" ? 0 : 1;
+      if (aActive !== bActive) return aActive - bActive;
+      return a.label.localeCompare(b.label, undefined, { numeric: true });
+    })
+    .map((table) => {
+      const active = (
+        (table.table_sessions as unknown as Array<{
+          id: string;
+          status: string;
+          customers: { name: string | null; phone: string | null } | null;
+        }>) ?? []
+      ).find((s) => s.status !== "closed");
+      return {
+        id: table.id,
+        label: table.label,
+        status: table.status,
+        table_pin: table.table_pin,
+        pin_required: table.pin_required,
+        activeSession: active
+          ? {
+              id: active.id,
+              customerName: active.customers?.name ?? null,
+              customerPhone: active.customers?.phone ?? null,
+            }
+          : null,
+      };
+    });
 
   const openBillSessionIds = new Set(
     (openBills ?? []).map((b) => b.table_session_id).filter(Boolean),
@@ -250,6 +292,7 @@ export default async function CashierPage({
         paidCards={paidCards}
         unbilledSessions={unbilledSessions}
         recentRequests={formattedRequests}
+        tables={sortedTables}
       />
     </div>
   );

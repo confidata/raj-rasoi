@@ -2,10 +2,10 @@ import Link from "next/link";
 
 import { AutoRefresh } from "@/components/auto-refresh";
 import { DateRangeBar } from "@/components/date-range-bar";
+import { ManagerLiveFeeds } from "@/components/staff/manager-live-feeds";
 import { ManagerMenuList } from "@/components/staff/manager-menu-list";
 import { StaffAlertBanner } from "@/components/staff/staff-alert-banner";
 import { WaiterWorkspace, type WorkspaceTable } from "@/components/staff/waiter-workspace";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { resolveDateRange } from "@/lib/date-range";
@@ -148,83 +148,32 @@ export default async function ManagerStaffPage({
       />
 
       {/* Live Operations Feed: Kitchen, Waiter Requests, Cashier Bills */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Live Kitchen ({kitchenLive.length})</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            {kitchenLive.map((order) => (
-              <div key={order.id} className="flex items-center justify-between border-b py-1.5 text-xs last:border-0">
-                <span>
-                  <strong>
-                    {(order.table_sessions as unknown as { restaurant_tables: { label: string } } | null)
-                      ?.restaurant_tables.label ?? "General"}
-                  </strong>{" "}
-                  · #{order.order_number}
-                </span>
-                <Badge variant={order.status === "pending" ? "destructive" : "outline"} className="capitalize">
-                  {order.status}
-                </Badge>
-              </div>
-            ))}
-            {kitchenLive.length === 0 && (
-              <p className="text-xs text-muted-foreground">Kitchen queue is clear.</p>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Waiter & Customer Requests</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            {(requests ?? []).map((req) => {
-              const tLabel = (req.restaurant_tables as unknown as { label: string } | null)?.label ?? "—";
-              const resolvedBy = (req.staff as unknown as { name: string } | null)?.name ?? null;
-              return (
-                <div key={req.id} className="flex items-center justify-between border-b py-1.5 text-xs last:border-0">
-                  <span className="truncate pr-2 capitalize">
-                    <strong>{tLabel}:</strong> {req.note || req.type.replace("_", " ")}
-                  </span>
-                  <Badge variant={req.resolved_at ? "outline" : "destructive"}>
-                    {req.resolved_at ? resolvedBy ?? "Resolved" : "Pending"}
-                  </Badge>
-                </div>
-              );
-            })}
-            {(!requests || requests.length === 0) && (
-              <p className="text-xs text-muted-foreground">No recent requests.</p>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Cashier Bills Feed</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            {(bills ?? []).map((bill) => {
-              const tLabel =
-                (bill.table_sessions as unknown as { restaurant_tables: { label: string } } | null)
-                  ?.restaurant_tables.label ?? "—";
-              return (
-                <div key={bill.id} className="flex items-center justify-between border-b py-1.5 text-xs last:border-0">
-                  <span>
-                    <strong>{tLabel}</strong> · ₹{bill.total_amount}
-                  </span>
-                  <Badge variant={bill.status === "paid" ? "brand" : "destructive"} className="capitalize">
-                    {bill.status}
-                  </Badge>
-                </div>
-              );
-            })}
-            {(!bills || bills.length === 0) && (
-              <p className="text-xs text-muted-foreground">No bills yet.</p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      <ManagerLiveFeeds
+        kitchenLive={kitchenLive.map((order) => ({
+          id: order.id,
+          orderNumber: order.order_number,
+          status: order.status,
+          tableLabel:
+            (order.table_sessions as unknown as { restaurant_tables: { label: string } } | null)
+              ?.restaurant_tables.label ?? "General",
+        }))}
+        requests={(requests ?? []).map((req) => ({
+          id: req.id,
+          tableLabel: (req.restaurant_tables as unknown as { label: string } | null)?.label ?? "—",
+          text: req.note || req.type.replace("_", " "),
+          resolvedBy: req.resolved_at
+            ? ((req.staff as unknown as { name: string } | null)?.name ?? "Resolved")
+            : null,
+        }))}
+        bills={(bills ?? []).map((bill) => ({
+          id: bill.id,
+          tableLabel:
+            (bill.table_sessions as unknown as { restaurant_tables: { label: string } } | null)
+              ?.restaurant_tables.label ?? "—",
+          totalAmount: bill.total_amount,
+          status: bill.status,
+        }))}
+      />
 
       <WaiterWorkspace tables={sortedTables} posItems={posItems} />
 

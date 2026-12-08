@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Bell, CheckCircle2, Receipt, Search, Users } from "lucide-react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { Bell, CheckCircle2, KeyRound, Receipt, Search, Users } from "lucide-react";
 
 import { BillCard } from "@/components/staff/bill-card";
 import { EditCustomerButton } from "@/components/staff/edit-customer-dialog";
 import { GenerateBillButton } from "@/components/staff/generate-bill-button";
 import { ResetPinButton } from "@/components/staff/reset-pin-button";
+import { type WorkspaceTable } from "@/components/staff/waiter-workspace";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -40,21 +41,64 @@ function matchesLocation(label: string, locationFilter: "both" | "tables" | "roo
   return true;
 }
 
+const PIN_FILTER_STORAGE_KEY = "thaliq_cashier_pin_filter";
+const PIN_FILTER_EVENT = "thaliq-pin-filter-change";
+type PinLocationFilter = "tables" | "rooms" | "both" | "";
+
+function subscribePinFilter(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(PIN_FILTER_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(PIN_FILTER_EVENT, callback);
+  };
+}
+
+function getPinFilterSnapshot(): PinLocationFilter {
+  try {
+    const saved = window.localStorage.getItem(PIN_FILTER_STORAGE_KEY);
+    if (saved === "tables" || saved === "rooms" || saved === "both") return saved;
+  } catch {
+    // Ignore storage access errors in private browsing.
+  }
+  return "";
+}
+
+function getPinFilterServerSnapshot(): PinLocationFilter {
+  return "";
+}
+
 export function CashierWorkspace({
   openCards,
   paidCards,
   unbilledSessions,
   recentRequests,
+  tables,
 }: {
   openCards: CashierBill[];
   paidCards: CashierBill[];
   unbilledSessions: UnbilledSession[];
   recentRequests: CashierRequest[];
+  tables: WorkspaceTable[];
 }) {
-  const [tab, setTab] = useState<"open" | "unbilled" | "paid" | "requests">("open");
+  const [tab, setTab] = useState<"open" | "unbilled" | "paid" | "requests" | "pins">("open");
   const [search, setSearch] = useState("");
   const [locationFilter, setLocationFilter] = useState<"both" | "tables" | "rooms">("both");
+  const pinFilter = useSyncExternalStore(
+    subscribePinFilter,
+    getPinFilterSnapshot,
+    getPinFilterServerSnapshot,
+  );
   const [sortBy, setSortBy] = useState<"latest" | "amount_desc" | "amount_asc" | "name">("latest");
+
+  function handleSelectPinFilter(choice: "tables" | "rooms" | "both") {
+    try {
+      window.localStorage.setItem(PIN_FILTER_STORAGE_KEY, choice);
+      window.dispatchEvent(new Event(PIN_FILTER_EVENT));
+    } catch {
+      // Ignore storage access errors.
+    }
+  }
 
   const q = search.trim().toLowerCase();
 
@@ -123,6 +167,24 @@ export function CashierWorkspace({
     });
   }, [recentRequests, q, locationFilter]);
 
+  const filteredPins = useMemo(() => {
+    if (!pinFilter) return [];
+    const list = tables.filter((t) => {
+      if (!matchesLocation(t.label, pinFilter)) return false;
+      if (!q) return true;
+      return (
+        t.label.toLowerCase().includes(q) ||
+        (t.table_pin ?? "").includes(q) ||
+        (t.activeSession?.customerName ?? "").toLowerCase().includes(q) ||
+        (t.activeSession?.customerPhone ?? "").includes(q)
+      );
+    });
+    if (sortBy === "name") {
+      list.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+    }
+    return list;
+  }, [tables, pinFilter, q, sortBy]);
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap gap-2">
@@ -157,6 +219,14 @@ export function CashierWorkspace({
         >
           <Bell className="size-4" />
           Requests ({recentRequests.filter((r) => !r.resolvedAt).length} pending)
+        </Button>
+        <Button
+          type="button"
+          variant={tab === "pins" ? "default" : "outline"}
+          onClick={() => setTab("pins")}
+        >
+          <KeyRound className="size-4" />
+          Table & Room PINs ({tables.length})
         </Button>
       </div>
 
@@ -278,6 +348,113 @@ export function CashierWorkspace({
           ))}
           {filteredRequests.length === 0 && (
             <p className="col-span-full text-sm text-muted-foreground">No matching requests.</p>
+          )}
+        </div>
+      ) : null}
+
+      {tab === "pins" ? (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3">
+            <span className="text-xs font-medium text-muted-foreground">
+              PIN View (saved automatically):
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant={pinFilter === "tables" ? "default" : "outline"}
+              onClick={() => handleSelectPinFilter("tables")}
+            >
+              Only Tables
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={pinFilter === "rooms" ? "default" : "outline"}
+              onClick={() => handleSelectPinFilter("rooms")}
+            >
+              Only Hotel Rooms
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={pinFilter === "both" ? "default" : "outline"}
+              onClick={() => handleSelectPinFilter("both")}
+            >
+              Both (Tables & Rooms)
+            </Button>
+          </div>
+
+          {!pinFilter ? (
+            <Card>
+              <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                Select <strong>Only Tables</strong>, <strong>Only Hotel Rooms</strong>, or{" "}
+                <strong>Both</strong> above to view PINs. Your choice will be saved.
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {filteredPins.map((table) => {
+                const isEmpty = table.status === "available";
+                const isBill = table.status === "bill_requested";
+                const cardBorder = isEmpty
+                  ? "border-border"
+                  : isBill
+                    ? "border-amber-500 bg-amber-500/5"
+                    : "border-green-600 bg-green-500/5";
+                const statusLabel = isEmpty
+                  ? "Empty"
+                  : isBill
+                    ? "Bill Pending"
+                    : `Live (${table.status.replace("_", " ")})`;
+
+                return (
+                  <Card key={table.id} className={cardBorder}>
+                    <CardContent className="flex flex-col gap-2 pt-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium">{table.label}</span>
+                        <div className="flex items-center gap-1">
+                          {table.pin_required ? (
+                            <>
+                              <Badge variant="outline" className="font-mono">
+                                PIN: {table.table_pin}
+                              </Badge>
+                              <ResetPinButton tableId={table.id} />
+                            </>
+                          ) : (
+                            <Badge variant="outline">No PIN</Badge>
+                          )}
+                        </div>
+                      </div>
+                      <p className="text-xs capitalize text-muted-foreground">{statusLabel}</p>
+                      {table.activeSession ? (
+                        <div className="flex items-center justify-between border-t pt-2 text-xs">
+                          <div>
+                            <p className="font-medium">
+                              {table.activeSession.customerName || "Guest"}
+                            </p>
+                            <p className="text-muted-foreground">
+                              {table.activeSession.customerPhone
+                                ? `+91 ${table.activeSession.customerPhone}`
+                                : "No phone"}
+                            </p>
+                          </div>
+                          <EditCustomerButton
+                            tableSessionId={table.activeSession.id}
+                            initialName={table.activeSession.customerName}
+                            initialPhone={table.activeSession.customerPhone}
+                          />
+                        </div>
+                      ) : null}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+              {filteredPins.length === 0 && (
+                <p className="col-span-full text-sm text-muted-foreground">
+                  No matching tables or rooms.
+                </p>
+              )}
+            </div>
           )}
         </div>
       ) : null}

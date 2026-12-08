@@ -34,6 +34,7 @@ export function AnalyticsCharts({
   const [dailySort, setDailySort] = useState<"date_desc" | "date_asc" | "rev_desc" | "orders_desc">(
     "date_asc",
   );
+  const [dishSort, setDishSort] = useState<"qty_desc" | "rev_desc">("qty_desc");
 
   const sortedDaily = useMemo(() => {
     const copy = [...dailyStats];
@@ -44,8 +45,16 @@ export function AnalyticsCharts({
     return copy;
   }, [dailyStats, dailySort]);
 
+  const sortedDishes = useMemo(() => {
+    const copy = [...topDishes];
+    if (dishSort === "rev_desc") copy.sort((a, b) => b.revenue - a.revenue);
+    else copy.sort((a, b) => b.qty - a.qty);
+    return copy;
+  }, [topDishes, dishSort]);
+
   const maxRev = Math.max(1, ...sortedDaily.map((d) => d.revenue));
-  const maxDishQty = Math.max(1, ...topDishes.map((d) => d.qty));
+  const maxDishQty = Math.max(1, ...sortedDishes.map((d) => d.qty));
+  const maxDishRev = Math.max(1, ...sortedDishes.map((d) => d.revenue));
   const totalPayments = Math.max(
     1,
     paymentStats.reduce((sum, p) => sum + p.amount, 0),
@@ -97,15 +106,27 @@ export function AnalyticsCharts({
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-base">Top 10 Best-Selling Dishes</CardTitle>
+            <select
+              value={dishSort}
+              onChange={(e) => setDishSort(e.target.value as typeof dishSort)}
+              aria-label="Sort top dishes"
+              className="h-8 rounded-md border border-input bg-background px-2.5 text-xs"
+            >
+              <option value="qty_desc">Sort: Most Sold</option>
+              <option value="rev_desc">Sort: Highest Revenue</option>
+            </select>
           </CardHeader>
           <CardContent className="flex flex-col gap-2.5">
-            {topDishes.length === 0 ? (
+            {sortedDishes.length === 0 ? (
               <p className="text-sm text-muted-foreground">No dishes ordered in this period.</p>
             ) : (
-              topDishes.map((dish) => {
-                const pct = Math.max(5, Math.round((dish.qty / maxDishQty) * 100));
+              sortedDishes.map((dish) => {
+                const pct =
+                  dishSort === "rev_desc"
+                    ? Math.max(5, Math.round((dish.revenue / maxDishRev) * 100))
+                    : Math.max(5, Math.round((dish.qty / maxDishQty) * 100));
                 return (
                   <div key={dish.name} className="flex flex-col gap-1 text-xs">
                     <div className="flex items-center justify-between">
